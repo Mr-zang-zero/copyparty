@@ -757,6 +757,11 @@ class HttpCli(object):
             self.html_head += META_NOBOTS
             self.out_headers["X-Robots-Tag"] = "noindex, nofollow"
 
+        if self.args.pwa:
+            proto = "https" if self.is_https else "http"
+            url = "{}://{}/{}".format(proto, self.host, self.vpath)
+            self.html_head += '<link rel="manifest" href="{}?pwa" />'.format(url)
+
         try:
             cors_k = self._cors()
             if self.mode in ("GET", "HEAD"):
@@ -1368,6 +1373,9 @@ class HttpCli(object):
         if "rss" in self.uparam:
             return self.tx_rss()
 
+        if "pwa" in self.uparam:
+            return self.tx_pwa()
+
         return self.tx_browser()
 
     def tx_rss(self) -> bool:
@@ -1510,6 +1518,20 @@ class HttpCli(object):
         bret = "".join(ret).encode("utf-8", "replace")
         self.reply(bret, 200, "text/xml; charset=utf-8")
         self.log("rss: %d hits, %d bytes" % (len(hits), len(bret)))
+        return True
+
+    def tx_pwa(self) -> bool:
+        proto = "https" if self.is_https else "http"
+        url = "{}://{}/{}".format(proto, self.host, self.vpath)
+        name = "{} {} {}".format(self.args.favico.split(" ")[0], self.args.name, self.vpath)
+        ret = {
+            "name": name, "short_name": name,
+            "start_url": "{}".format(url),
+            "theme_color": "#000000", "background_color": "#000000",
+            "display": "standalone"
+        }
+        zs = json.dumps(ret, separators=(",\n", ": "))
+        self.reply(zs.encode("utf-8", "replace"), mime="application/json")
         return True
 
     def handle_propfind(self) -> bool:
